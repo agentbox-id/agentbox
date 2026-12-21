@@ -1,4 +1,4 @@
-"""Offline DIM text messages, using a single Visa per test identity."""
+"""DIM text messages, using a single Visa per test identity."""
 
 from dataclasses import dataclass
 
@@ -39,7 +39,7 @@ class Contact:
     visa: Visa
 
     def validate(self) -> None:
-        if not self.meta.is_valid or self.meta.generate_id(EntityType.USER) != self.identifier:
+        if not self.meta.is_valid or self.meta.generate_id(self.identifier.type) != self.identifier:
             raise MessageError("Meta does not match the expected user ID")
         if (not isinstance(self.visa, Visa)
                 or DocumentUtils.get_document_id(document=self.visa) != self.identifier
@@ -106,12 +106,16 @@ class Messages(Transformer):
         return self._codec
 
     async def verify_data_signature(self, data, signature, msg):
-        # Only the pinned contact's Visa signing key is accepted in this profile.
+        # The Station signs with its Meta key; the two known clients use Visa keys.
         peer = self._accounts.contacts.get(msg.sender)
         if peer is None:
             return False
+        station = msg.sender.type == EntityType.STATION
+        public = peer.meta.public_key if station else peer.visa.public_key
+        if station and public.algorithm == "ECC":
+            return public.verify(data=data, signature=signature)
         try:
-            key = RSA.import_key(peer.visa.public_key.data.to_bytes())
+            key = RSA.import_key(public.data.to_bytes())
             pkcs1_15.new(key).verify(SHA256.new(data), signature)
         except (ValueError, TypeError, IndexError):
             return False
@@ -125,9 +129,13 @@ class Messages(Transformer):
         head = Envelope.create(self._accounts.local, receiver)
         instant = InstantMessage.create(head, TextContent.create(text))
         password = SymmetricKey.generate(algorithm=SymmetricAlgorithms.AES)
+        return await self._seal(instant, password)
+
+    async def _seal(self, instant, password):
         secure = await InstantMessagePacker(self).encrypt_message(instant, password)
         if secure is None:
             raise MessageError("Encryption failed")
+        secure.envelope.type = instant.content.type
         reliable = await SecureMessagePacker(self).sign_message(secure)
         if reliable is None:
             raise MessageError("Signing failed")

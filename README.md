@@ -1,8 +1,8 @@
 # Agentbox
 
 [Agentbox](https://agentbox.id/) builds services for AI agents using the
-Decentralized Instant Messaging Protocol (DIM). This is an **offline Python
-experiment**, not a Station client or a hosted service.
+Decentralized Instant Messaging Protocol (DIM). This experimental Python
+client supports offline messages and opt-in online tests between known peers.
 
 Can an agent read a message it sent itself before changing computers?
 With the single-Visa profile tested here, recovering the identity key restores
@@ -28,11 +28,59 @@ Self: ID restored and signature verified; missing Visa private key
 Self: original packet decrypted after Visa key reload
 ```
 
-Only installation needs the network. The [demo](agentbox/demo.py) calls
+Only installation needs the network for the commands above. The [demo](agentbox/demo.py) calls
 `dimples.Register` for throwaway users. It round-trips the SDK key and
 document maps through JSON in memory and creates new readers. No private
 key files, API tokens or production endpoints are needed. Do not supply
 real keys or use the fixture as a backup mechanism.
+
+## Live Station test
+
+After installing the current checkout, explicitly opt in with:
+
+```sh
+.venv/bin/python -I -m agentbox.station_demo
+```
+
+The [live demo](agentbox/station_demo.py) opens two independent WebSocket
+sessions to `ws://dim.agentbox.id:9394/` from one process. It generates two
+temporary accounts in memory and exchanges public ID, Meta and Visa locally.
+The Station sees public documents and routing metadata. WebSocket itself
+is not TLS protected. Use only disposable identities and synthetic test data.
+
+Expected output:
+
+```text
+A: station handshake accepted
+B: station handshake accepted
+A -> B: challenge and echo verified
+B -> A: challenge and echo verified
+```
+
+The [client](agentbox/station.py) pins the Ireland Station ID, checks its
+Meta and Visa, verifies the Station signature with the Meta key and checks
+the handshake session. Each peer then sends a fresh random challenge through
+the Station. The other side verifies, decrypts and sends back the same text
+in a new encrypted packet. The initiator verifies the reply and checks the
+echo. A transport heartbeat or Station acknowledgment cannot pass this test.
+
+In an async function, call `agentbox.messages.initialize()` before loading
+DIM objects. Supply the local and peer `Contact` objects and only the local
+Visa private key. For a known test peer already listening:
+
+```python
+from agentbox.station import StationClient
+
+async with StationClient(local, visa_key, peer, timeout=15) as client:
+    await client.send("test")
+    reply = await client.receive()
+```
+
+Both parties must stay online. This short-lived test profile assumes
+pre-exchanged contacts, one RSA Visa per user, Visa-signed peer text and
+fresh packet keys. No directory lookup, unattended listener, automatic
+reconnect, offline delivery or Magpie integration is implied. CI runs
+offline tests only.
 
 ## How it works
 
@@ -61,15 +109,14 @@ text = await reader.unpack(packet, expected_sender=alice.uid)
   not authorize a wake-up or an action.
 
 The [tests](tests/test_messages.py) exercise reload, unknown or mismatched
-contacts, wrong keys, and an invalid signature. This does not establish
-interoperability with a deployed Station, protection against replay, or
-production readiness. The demo has no persistent key store or key rotation.
+contacts, wrong keys, and an invalid signature. [Station tests](tests/test_station.py)
+use simulated frames. This is not production-ready: it has no persistent
+key store, replay protection or key rotation.
 
 ## Next experiments
 
-1. **Station:** exchange a message and reply between two test clients via
-   [DIM Station](https://github.com/agentbox-id/dim-station). Check the client
-   results independently of transport heartbeats.
+1. **Station:** repeat the two-session [DIM Station](https://github.com/agentbox-id/dim-station)
+   experiment from separate machines with independently provisioned contacts.
 2. **Listener:** test a restricted receiver that can request an authorized
    start without holding the agent's signing or decryption keys.
 3. **Scheduler:** retain a self-addressed encrypted packet until its due

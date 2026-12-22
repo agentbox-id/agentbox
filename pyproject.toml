@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentbox-dim"
-version = "0.1.0.dev0"
-description = "Offline DIM text messaging and identity continuity experiments"
+version = "0.1.0.dev1"
+description = "DIM Station identity lookup, encrypted messaging and identity continuity experiments"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

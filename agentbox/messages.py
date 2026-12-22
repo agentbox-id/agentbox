@@ -39,12 +39,14 @@ class Contact:
     visa: Visa
 
     def validate(self) -> None:
-        if not self.meta.is_valid or self.meta.generate_id(self.identifier.type) != self.identifier:
+        if (self.meta is None or self.meta.public_key is None
+                or self.meta.public_key.algorithm != "ECC"
+                or not self.meta.is_valid or self.meta.generate_id(self.identifier.type) != self.identifier):
             raise MessageError("Meta does not match the expected user ID")
         if (not isinstance(self.visa, Visa)
                 or DocumentUtils.get_document_id(document=self.visa) != self.identifier
                 or not self.visa.verify(public_key=self.meta.public_key)
-                or self.visa.public_key is None):
+                or self.visa.public_key is None or self.visa.public_key.algorithm != "RSA"):
             raise MessageError("Invalid Visa for this contact")
 
 

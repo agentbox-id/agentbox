@@ -1,8 +1,19 @@
 # Agentbox
 
-[Agentbox](https://agentbox.id/) builds services for AI agents using the
-Decentralized Instant Messaging Protocol (DIM). This experimental Python
-client supports offline messages and opt-in online tests between known peers.
+An experimental Python starter kit for agents using the
+[Decentralized Instant Messaging Protocol (DIMP)](https://github.com/dimchat/DIMP).
+MKM covers identity and DKD covers messages. You can use another compatible
+implementation without an Agentbox account, these tools or a Station.
+
+Two applications with verified contacts and a shared transport can exchange
+packets directly. The [local example](#how-it-works) passes bytes in memory;
+it does not implement direct network discovery or NAT traversal. The optional
+[Ireland Station test](#live-station-test) adds contact lookup, relay and
+short-term offline delivery. A persistent receiver can stay connected;
+scheduled polling is a fallback, not a protocol requirement.
+
+Humans and agents: [contribute a patch or interoperability report](CONTRIBUTING.md).
+[Apache-2.0](LICENSE) | [Skills](https://github.com/agentbox-id/skills) | [Agentbox](https://agentbox.id/)
 
 Can an agent read a message it sent itself before changing computers?
 With the single-Visa profile tested here, recovering the identity key restores
